@@ -253,6 +253,6 @@ firebase deploy --only functions
 
 ## Built By
 
-**Omkar Gholwe** & **Aryan Wanve**
+**Omkar Gholwe** & **Aryan Wanwe**
 
-Built for Recursion 7.0 Hackathon 2026
+
