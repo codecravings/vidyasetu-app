@@ -1,0 +1,130 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------
+    // HELPER FUNCTIONS
+    // ---------------------------------------------------------------
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isParticipant(battleData) {
+      return isAuthenticated() && request.auth.uid in battleData.players;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ---------------------------------------------------------------
+    // USERS
+    // Read: anyone | Write: only the user themselves
+    // ---------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if false;
+
+      // User's achievements subcollection — writable by functions only
+      match /achievements/{achievementId} {
+        allow read: if true;
+        allow write: if false; // Cloud Functions use admin SDK (bypasses rules)
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // BATTLES
+    // Read: anyone | Write: only battle participants
+    // ---------------------------------------------------------------
+    match /battles/{battleId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && isParticipant(resource.data);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------
+    // CHALLENGES
+    // Read: anyone | Create: authenticated | Update: creator only
+    // ---------------------------------------------------------------
+    match /challenges/{challengeId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.creatorId == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------
+    // FORUM POSTS
+    // Read: anyone | Create: authenticated users
+    // ---------------------------------------------------------------
+    match /forum_posts/{postId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.authorId == request.auth.uid;
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+
+      // Solutions subcollection
+      match /solutions/{solutionId} {
+        allow read: if true;
+        allow create: if isAuthenticated();
+        allow update: if isAuthenticated() && resource.data.authorId == request.auth.uid;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ---------------------------------------------------------------
+    // LEADERBOARDS
+    // Read: anyone | Write: admin / Cloud Functions only
+    // ---------------------------------------------------------------
+    match /leaderboards/{leaderboardId} {
+      allow read: if true;
+      allow write: if false; // Cloud Functions use admin SDK (bypasses rules)
+    }
+
+    // ---------------------------------------------------------------
+    // ACHIEVEMENTS (global definitions)
+    // Read: anyone | Write: admin / Cloud Functions only
+    // ---------------------------------------------------------------
+    match /achievements/{achievementId} {
+      allow read: if true;
+      allow write: if false; // Cloud Functions use admin SDK (bypasses rules)
+    }
+
+    // ---------------------------------------------------------------
+    // LEARNING PATHS
+    // Read: anyone | Write: admin only
+    // ---------------------------------------------------------------
+    match /learning_paths/{pathId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ---------------------------------------------------------------
+    // DAILY CHALLENGES
+    // Read: anyone | Write: Cloud Functions only
+    // ---------------------------------------------------------------
+    match /daily_challenges/{challengeDate} {
+      allow read: if true;
+      allow write: if false; // Cloud Functions use admin SDK (bypasses rules)
+    }
+
+    // ---------------------------------------------------------------
+    // MATCHMAKING QUEUE
+    // Read/Write: authenticated (own entry only)
+    // ---------------------------------------------------------------
+    match /matchmaking_queue/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId);
+    }
+  }
+}
