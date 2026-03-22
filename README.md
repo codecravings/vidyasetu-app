@@ -247,9 +247,7 @@ npm run build
 firebase deploy --only functions
 ```
 
-## Live Demo
 
-**Web:** [vidyasetu-app.web.app](https://vidyasetu-app.web.app)
 
 ## Built By
 
